@@ -14,11 +14,11 @@ grad: {ok:"ABD / master's OK",byStart:"PhD by start date",risk:"Eligibility risk
 visa: {no:"No sponsorship",limited:"Limited sponsorship",unknown:"Visa not stated"},
 cap: {exempt:"H-1B cap-exempt",subject:"H-1B lottery",unknown:"H-1B cap unknown"},
 match: {strong:"Strong match",good:"Good fit",check:"Judge for yourself"},
-start: {summer:"Summer 2027 start",fall:"Fall 2027 start",spring:"Spring 2027 start",asap:"ASAP after hire",term:"Hired by term",unknown:"Start date TBC"},
+start: {summer:"Summer 2027 start",fall:"Fall 2027 start",spring:"Starts before June 2027",asap:"ASAP after hire",term:"Hired by term",unknown:"Start date TBC"},
 startNote: {
   summer:"You must finish the degree before the start date; check your degree conferral date.",
   fall:"Starts after your summer graduation, so the timing works.",
-  spring:"Starts before you graduate.",
+  spring:"Starts before June 1, 2027, which doesn't fit your timing.",
   asap:"Companies usually want new hires within weeks. You can only start full time in summer 2027, so apply around March–May 2027, or ask up front whether they can wait until you graduate.",
   term:"Hired term by term or quarter by quarter; ask whether there is a fall 2027 opening.",
   unknown:"The posting doesn't give a start date; check the link."

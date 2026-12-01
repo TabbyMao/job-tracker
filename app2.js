@@ -54,10 +54,10 @@ function filtered(){
   const q=$("q").value.trim().toLowerCase(), st=$("fSt").value, ty=$("fType").value, dlf=$("fDl").value,
         g=$("fGrad").value, ca=$("fCat").value, sk=$("fStart").value, rf=$("fRef").value, cp=$("fCap").value, vi=$("fVisa").value, ss=$("fStatus").value, m=$("fMatch").value, showExp=$("showExp").checked;
   return jobs().filter(j=>{
-    if(view==="bin"){ if(!isCancel(j) && !isTT(j)) return false; if(!isCancel(j) && !showExp && expired(j)) return false; }
+    if(view==="bin"){ if(!isCancel(j) && !isTT(j) && !isEarly(j)) return false; if(!isCancel(j) && !showExp && expired(j)) return false; }
     else if(isCancel(j)) return false;
     else if(view==="applied"){ if(!APPLIED.includes(statusOf(j))) return false; }
-    else { if(isTT(j)) return false; if(!showExp && expired(j)) return false; }
+    else { if(isTT(j) || isEarly(j)) return false; if(!showExp && expired(j)) return false; }
     if(q && !(j.inst+" "+j.title+" "+j.city+" "+X(j,"inst")+" "+X(j,"title")+" "+X(j,"city")).toLowerCase().includes(q)) return false;
     if(st && j.st!==st) return false;
     if(ty && j.type!==ty) return false;
@@ -172,10 +172,11 @@ function vApplied(rows){
     "Every job you have applied to, including tenure-track and past-deadline ones. Offer "+n("Offer")+" · Interview "+n("面试")+" · Submitted "+n("已提交")+" · Rejected "+n("被拒")+". Rejected ones are faded.")+'</p>'+vList(list);
 }
 function vBin(rows){
-  const can=rows.filter(isCancel), tt=rows.filter(j=>!isCancel(j)&&isTT(j));
+  const can=rows.filter(isCancel), early=rows.filter(j=>!isCancel(j)&&isEarly(j)), tt=rows.filter(j=>!isCancel(j)&&!isEarly(j)&&isTT(j));
   let h='<h2 class="sec">'+t("已取消（"+can.length+"）","Cancelled ("+can.length+")")+'</h2>';
   h+= can.length ? '<p class="legend">'+t("状态为「取消」的职位。点「恢复」会清除状态并放回原来的列表。","Jobs with status Cancelled. Restore clears the status and returns the job to its list.")+'</p>'+vList(can)
                  : '<div class="empty">'+t("没有已取消的职位。把职位状态改成「取消」，它就会移到这里。","No cancelled jobs. Set a job's status to Cancelled to move it here.")+'</div>';
+  h+='<h2 class="sec">'+t("入职太早（"+early.length+"）","Starts too early ("+early.length+")")+'</h2><p class="legend">'+t("入职日期早于 2027 年 6 月 1 日的职位，不符合你的入职时间，放在这里备查。","Jobs that start before June 1, 2027, which doesn't fit your timing; kept here for reference.")+'</p>'+(early.length?vTable(early):EMPTY());
   h+='<h2 class="sec">'+t("Tenure-track（"+tt.length+"）","Tenure-track ("+tt.length+")")+'</h2><p class="legend">'+t("教学型院校的 tenure-track 助理教授岗位。竞争通常比 lecturer 岗激烈，所以单独放在回收站里，不计入上方的统计，也不出现在其他视图中。筛选和排序在这里同样可用；状态改成「已提交」等之后也会出现在「我的申请」里。",
     "Tenure-track assistant professor jobs at teaching-focused schools. They are usually more competitive than lecturer jobs, so they sit here in the recycle bin, out of the stats and the other views. Filters and sorting still work here, and once you mark one Submitted or later it also shows in My applications.")+'</p>'+(tt.length?vTable(tt):EMPTY());
   return h;
@@ -205,11 +206,11 @@ function vTT(r){ return '<p class="legend">'+t("教学型院校的 tenure-track 
   "Tenure-track assistant professor jobs at teaching-focused schools. They are usually more competitive than lecturer jobs, so they are kept here, out of the stats above and out of the table, board, timeline, due-soon and new-this-week views. Filters and sorting still work here.")+'</p>'+vTable(r); }
 
 function render(){
-  const all=jobs().filter(j=>!isTT(j)&&!isCancel(j)), ttAll=jobs().filter(j=>isTT(j)&&!isCancel(j)), live=all.filter(j=>!expired(j)), rows=filtered();
+  const all=jobs().filter(j=>!isTT(j)&&!isCancel(j)&&!isEarly(j)), ttAll=jobs().filter(j=>(isTT(j)||isEarly(j))&&!isCancel(j)), live=all.filter(j=>!expired(j)), rows=filtered();
   const due=live.filter(j=>{const n=days(j.dl);return n!==null&&n>=0&&n<=14 && statusOf(j)!=="已提交";}).length;
   $("stats").innerHTML=[[live.length,t("未过期的职位","Open jobs")],[live.filter(j=>j.match==="strong").length,"Strong match"],[due,t("14 天内到期且未提交","Due in 14 days, not submitted")],[jobs().filter(j=>APPLIED.includes(statusOf(j))).length,t("已申请","Applied")]]
     .map(s=>'<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>').join("");
-  $("count").textContent = view==="applied" ? t("共 "+rows.length+" 个申请过的职位",rows.length+" applications") : view==="bin" ? t("回收站：已取消 "+rows.filter(isCancel).length+" 个，tenure-track "+rows.filter(j=>!isCancel(j)).length+" 个","Recycle bin: "+rows.filter(isCancel).length+" cancelled, "+rows.filter(j=>!isCancel(j)).length+" tenure-track") : t("显示 "+rows.length+" / "+all.length+" 条（另有 "+ttAll.length+" 个 tenure-track 职位放在回收站里）","Showing "+rows.length+" / "+all.length+" jobs ("+ttAll.length+" tenure-track jobs are in the recycle bin)");
+  $("count").textContent = view==="applied" ? t("共 "+rows.length+" 个申请过的职位",rows.length+" applications") : view==="bin" ? t("回收站：已取消 "+rows.filter(isCancel).length+" 个，入职太早 "+rows.filter(j=>!isCancel(j)&&isEarly(j)).length+" 个，tenure-track "+rows.filter(j=>!isCancel(j)&&!isEarly(j)).length+" 个","Recycle bin: "+rows.filter(isCancel).length+" cancelled, "+rows.filter(j=>!isCancel(j)&&isEarly(j)).length+" start too early, "+rows.filter(j=>!isCancel(j)&&!isEarly(j)).length+" tenure-track") : t("显示 "+rows.length+" / "+all.length+" 条（另有 "+ttAll.length+" 个 tenure-track 或入职太早的职位放在回收站里）","Showing "+rows.length+" / "+all.length+" jobs ("+ttAll.length+" tenure-track or too-early jobs are in the recycle bin)");
   document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===view));
   $("view").innerHTML = ({table:vTable,board:vBoard,timeline:vTimeline,due:vDue,new:vNew,applied:vApplied,bin:vBin}[view]||vTable)(rows);
 }
