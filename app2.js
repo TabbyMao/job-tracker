@@ -7,7 +7,9 @@ const today = new Date(); today.setHours(0,0,0,0);
 const parse = iso => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); return m? new Date(+m[1],+m[2]-1,+m[3]) : null; };
 const days = iso => { const d=parse(iso); return d? Math.round((d-today)/86400000) : null; };
 const jobs = () => CATALOG.concat(S.custom||[]);
-const statusOf = j => { const s = S.status[j.id] || "待研究"; return s==="已拒 / 放弃" ? "取消" : s; };
+const statusOf = j => { const s = S.status[j.id] || ""; return s==="已拒 / 放弃" ? "取消" : s==="待研究" ? "" : s==="准备材料" ? "重要" : s; };
+const stCls = j => ({"重要":" imp","被拒":" rej","Offer":" offer"}[statusOf(j)]||"");
+(()=>{ const st=document.createElement("style"); st.textContent=`tr.imp td{background:#fff7e0}tr.imp:hover td{background:#fff1cc}tr.imp td:first-child{box-shadow:inset 4px 0 0 #e0a100}tr.imp .t,.item.imp .what .t,.card.imp .t{font-weight:800}.item.imp,.card.imp{background:#fff7e0;border-color:#f0d58a}.impstar{color:#d99600;font-weight:800}.subcheck{color:var(--good);font-weight:800}select.st-imp{background:#fff1cc;border-color:#e0a100;font-weight:700}`; document.head.appendChild(st); })();
 const isCancel = j => statusOf(j)==="取消";
 const expired = j => { const n=days(j.dl); return n!==null && n<0 && j.hard; };
 const fmt = d => (d.getMonth()+1)+"/"+d.getDate();
@@ -52,10 +54,10 @@ function filtered(){
   const q=$("q").value.trim().toLowerCase(), st=$("fSt").value, ty=$("fType").value, dlf=$("fDl").value,
         g=$("fGrad").value, ca=$("fCat").value, sk=$("fStart").value, rf=$("fRef").value, cp=$("fCap").value, vi=$("fVisa").value, ss=$("fStatus").value, m=$("fMatch").value, showExp=$("showExp").checked;
   return jobs().filter(j=>{
-    if(view==="bin"){ if(!isCancel(j)) return false; }
+    if(view==="bin"){ if(!isCancel(j) && !isTT(j)) return false; if(!isCancel(j) && !showExp && expired(j)) return false; }
     else if(isCancel(j)) return false;
     else if(view==="applied"){ if(!APPLIED.includes(statusOf(j))) return false; }
-    else { if((view==="tt")!==isTT(j)) return false; if(!showExp && expired(j)) return false; }
+    else { if(isTT(j)) return false; if(!showExp && expired(j)) return false; }
     if(q && !(j.inst+" "+j.title+" "+j.city+" "+X(j,"inst")+" "+X(j,"title")+" "+X(j,"city")).toLowerCase().includes(q)) return false;
     if(st && j.st!==st) return false;
     if(ty && j.type!==ty) return false;
@@ -68,7 +70,7 @@ function filtered(){
     else if(dlf){ if(n===null || n<0 || n>+dlf) return false; }
     if(g && j.grad!==g) return false;
     if(vi==="okonly"){ if(j.visa==="no") return false; } else if(vi && j.visa!==vi) return false;
-    if(ss && statusOf(j)!==ss) return false;
+    if(ss && statusOf(j)!==(ss==="__none"?"":ss)) return false;
     if(m && j.match!==m) return false;
     return true;
   }).sort(sorter($("fSort").value));
@@ -106,7 +108,7 @@ function dlCell(j){
   else p='<span class="pill '+(n<=7?"urgent":n<=21?"soon":"")+'">'+leftTxt(n)+'</span>';
   return '<span class="mono">'+esc(j.dl)+'</span> '+p+'<small>'+(j.hard?t("硬性截止","Hard deadline"):t("优先审核","Priority review"))+'</small>';
 }
-const statusSelect = j => '<select data-status="'+esc(j.id)+'" aria-label="'+t("申请状态","Application status")+'">'+STATUS.map(s=>'<option value="'+s+'"'+(s===statusOf(j)?" selected":"")+'>'+stLabel(s)+'</option>').join("")+'</select>';
+const statusSelect = j => '<select class="'+(statusOf(j)==="重要"?"st-imp":"")+'" data-status="'+esc(j.id)+'" aria-label="'+t("申请状态","Application status")+'">'+STATUS.map(s=>'<option value="'+s+'"'+(s===statusOf(j)?" selected":"")+'>'+stLabel(s)+'</option>').join("")+'</select>';
 const matchPill = j => '<span class="pill '+j.match+'">'+matchL(j.match)+'</span>'+(j.v?'':' <span class="pill unv">'+t("待核实","Unverified")+'</span>');
 const gradPill = j => '<span class="pill '+j.grad+'">'+gradL(j.grad)+'</span>';
 
@@ -114,14 +116,14 @@ const gradPill = j => '<span class="pill '+j.grad+'">'+gradL(j.grad)+'</span>';
 const EMPTY = () => '<div class="empty">'+t("没有符合筛选条件的职位。","No jobs match the current filters.")+'</div>';
 function vTable(rows){
   if(!rows.length) return EMPTY();
-  return '<div class="tablebox"><table><thead><tr>'+sortTh(t('学校 / 职位','School / Position'),'inst','instDesc')+'<th>'+t("地点","Location")+'</th><th>'+t("类别 / 类型","Category / Type")+'</th>'+sortTh(t('截止日期','Deadline'),'dlAsc','dlDesc')+sortTh(t('入职时间','Start date'),'start','startDesc')+'<th>'+t("推荐信","References")+'</th><th>'+t("毕业资格","Eligibility")+'</th><th>'+t("身份","Visa")+'</th>'+sortTh(t('匹配','Match'),'match','matchDesc')+'<th>'+t("状态","Status")+'</th><th>'+t("链接","Link")+'</th></tr></thead><tbody>'+
-  rows.map(j=>'<tr class="'+(j.match==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+(statusOf(j)==="被拒"?" rej":"")+'">'+
-    '<td><button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button><small>'+esc(X(j,"title"))+'</small></td>'+
+  return '<div class="tablebox"><table><thead><tr>'+sortTh(t('学校 / 职位','School / Position'),'inst','instDesc')+'<th>'+t("地点","Location")+'</th><th>'+t("类别 / 类型","Category / Type")+'</th>'+sortTh(t('截止日期','Deadline'),'dlAsc','dlDesc')+sortTh(t('入职时间','Start date'),'start','startDesc')+'<th>'+t("推荐信","References")+'</th><th>'+t("毕业资格","Eligibility")+'</th><th>'+t("身份","Visa")+'</th><th>'+t("状态","Status")+'</th><th>'+t("链接","Link")+'</th>'+sortTh(t('匹配','Match'),'match','matchDesc')+'</tr></thead><tbody>'+
+  rows.map(j=>'<tr class="'+(j.match==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+stCls(j)+'">'+
+    '<td>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button><small>'+esc(X(j,"title"))+'</small></td>'+
     '<td>'+esc(X(j,"city"))+', '+esc(X(j,"st"))+'</td><td>'+esc(catL(catOf(j)))+'<small>'+esc(typeL(j.type))+'</small></td><td>'+dlCell(j)+'</td><td>'+startCell(j)+'</td><td>'+refCell(j)+'</td>'+
     '<td>'+gradPill(j)+'<small>'+esc(X(j,"minQual"))+'</small></td>'+
     '<td><span class="pill '+j.visa+'">'+visaL(j.visa)+'</span><small>'+capL(capOf(j))+'</small></td>'+
-    '<td>'+matchPill(j)+'</td><td>'+statusSelect(j)+'</td>'+
-    '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener">'+(j.ul?t('列表页','List page'):t('职位页','Job page'))+'</a>'+(j.ul?'<small>'+t('页内搜 ','Search page for ')+esc(X(j,"find")||X(j,"inst"))+'</small>':'')+'</td></tr>').join("")+'</tbody></table></div>';
+    '<td>'+statusSelect(j)+'</td>'+
+    '<td><a href="'+esc(j.url)+'" target="_blank" rel="noopener">'+(j.ul?t('列表页','List page'):t('职位页','Job page'))+'</a>'+(j.ul?'<small>'+t('页内搜 ','Search page for ')+esc(X(j,"find")||X(j,"inst"))+'</small>':'')+'</td><td>'+matchPill(j)+'</td></tr>').join("")+'</tbody></table></div>';
 }
 function sortTh(label,a,b){
   const cur=$("fSort").value, on=cur===a||cur===b;
@@ -132,8 +134,8 @@ function vBoard(rows){
   return '<div class="board">'+STATUS.filter(s=>s!=="取消").map(s=>{
     const list=rows.filter(j=>statusOf(j)===s);
     return '<div class="col" data-col="'+s+'"><h3><span>'+stLabel(s)+'</span><span class="mono">'+list.length+'</span></h3>'+
-      list.map(j=>{const n=days(j.dl); return '<div class="card '+(j.match==="strong"?"strong":"")+'" draggable="true" data-drag="'+esc(j.id)+'">'+
-        '<b><button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b><small>'+esc(X(j,"title"))+'</small>'+
+      list.map(j=>{const n=days(j.dl); return '<div class="card '+(j.match==="strong"?"strong":"")+stCls(j)+'" draggable="true" data-drag="'+esc(j.id)+'">'+
+        '<b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b><small>'+esc(X(j,"title"))+'</small>'+
         '<small class="mono">'+(j.dl?esc(j.dl)+(n!==null&&n>=0?" · "+t("剩 "+n+" 天",n+"d left"):""):ROLL())+'</small>'+
         '<div>'+startCell(j)+' '+gradPill(j)+'</div>'+statusSelect(j)+'</div>';}).join("")+'</div>';
   }).join("")+'</div>';
@@ -156,10 +158,10 @@ function vTimeline(rows){
 function vList(rows){
   return '<div class="list">'+rows.map(j=>{const n=days(j.dl);
     const cls=n!==null&&n<=7?"urgent":n!==null&&n<=21?"soon":"";
-    const stc=statusOf(j)==="被拒"?" rej":statusOf(j)==="Offer"?" offer":"";
+    const stc=stCls(j);
     return '<div class="item '+(j.match==="strong"?"strong":"")+stc+'"><div class="when"><b>'+(j.dl||ROLL())+'</b><span class="'+cls+'">'+(n===null?t("招满为止","Open until filled"):n<0?t("优先期已过","Priority date passed"):n===0?t("今天","Today"):leftTxt(n))+'</span></div>'+
-     '<div class="what"><b><button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b> '+matchPill(j)+' '+gradPill(j)+' <span class="pill">'+startL(startKind(j))+'</span> <span class="pill">'+refLabel(j)+'</span><small>'+esc(X(j,"title"))+' · '+esc(X(j,"city"))+', '+esc(X(j,"st"))+' · '+esc(X(j,"dlNote")||"")+'</small></div>'+
-     '<div>'+(view==="bin"?'<button class="btn sm ghost" type="button" data-restore="'+esc(j.id)+'">'+t("恢复","Restore")+'</button>':statusSelect(j))+'</div></div>';}).join("")+'</div>';
+     '<div class="what"><b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b> '+matchPill(j)+' '+gradPill(j)+' <span class="pill">'+startL(startKind(j))+'</span> <span class="pill">'+refLabel(j)+'</span><small>'+esc(X(j,"title"))+' · '+esc(X(j,"city"))+', '+esc(X(j,"st"))+' · '+esc(X(j,"dlNote")||"")+'</small></div>'+
+     '<div>'+(view==="bin"&&isCancel(j)?'<button class="btn sm ghost" type="button" data-restore="'+esc(j.id)+'">'+t("恢复","Restore")+'</button>':statusSelect(j))+'</div></div>';}).join("")+'</div>';
 }
 function vApplied(rows){
   if(!rows.length) return '<div class="empty">'+t("还没有申请过的职位。把状态改成「已提交」「面试」「Offer」或「被拒」后，职位会出现在这里。","No applications yet. Jobs show up here once their status is Submitted, Interview, Offer or Rejected.")+'</div>';
@@ -170,8 +172,13 @@ function vApplied(rows){
     "Every job you have applied to, including tenure-track and past-deadline ones. Offer "+n("Offer")+" · Interview "+n("面试")+" · Submitted "+n("已提交")+" · Rejected "+n("被拒")+". Rejected ones are faded.")+'</p>'+vList(list);
 }
 function vBin(rows){
-  if(!rows.length) return '<div class="empty">'+t("回收站是空的。把职位状态改成「取消」，它就会移到这里，不再出现在其他视图中。","The recycle bin is empty. Set a job's status to Cancelled to move it here and out of the other views.")+'</div>';
-  return '<p class="legend">'+t("状态为「取消」的职位。点「恢复」会把状态改回「待研究」并放回原来的列表。","Jobs with status Cancelled. Restore sets the status back to To research and returns the job to its list.")+'</p>'+vList(rows);
+  const can=rows.filter(isCancel), tt=rows.filter(j=>!isCancel(j)&&isTT(j));
+  let h='<h2 class="sec">'+t("已取消（"+can.length+"）","Cancelled ("+can.length+")")+'</h2>';
+  h+= can.length ? '<p class="legend">'+t("状态为「取消」的职位。点「恢复」会清除状态并放回原来的列表。","Jobs with status Cancelled. Restore clears the status and returns the job to its list.")+'</p>'+vList(can)
+                 : '<div class="empty">'+t("没有已取消的职位。把职位状态改成「取消」，它就会移到这里。","No cancelled jobs. Set a job's status to Cancelled to move it here.")+'</div>';
+  h+='<h2 class="sec">'+t("Tenure-track（"+tt.length+"）","Tenure-track ("+tt.length+")")+'</h2><p class="legend">'+t("教学型院校的 tenure-track 助理教授岗位。竞争通常比 lecturer 岗激烈，所以单独放在回收站里，不计入上方的统计，也不出现在其他视图中。筛选和排序在这里同样可用；状态改成「已提交」等之后也会出现在「我的申请」里。",
+    "Tenure-track assistant professor jobs at teaching-focused schools. They are usually more competitive than lecturer jobs, so they sit here in the recycle bin, out of the stats and the other views. Filters and sorting still work here, and once you mark one Submitted or later it also shows in My applications.")+'</p>'+(tt.length?vTable(tt):EMPTY());
+  return h;
 }
 function vDue(rows){
   const open=rows.filter(j=>!["已提交","面试","Offer","被拒","取消"].includes(statusOf(j)));
@@ -202,16 +209,16 @@ function render(){
   const due=live.filter(j=>{const n=days(j.dl);return n!==null&&n>=0&&n<=14 && statusOf(j)!=="已提交";}).length;
   $("stats").innerHTML=[[live.length,t("未过期的职位","Open jobs")],[live.filter(j=>j.match==="strong").length,"Strong match"],[due,t("14 天内到期且未提交","Due in 14 days, not submitted")],[jobs().filter(j=>APPLIED.includes(statusOf(j))).length,t("已申请","Applied")]]
     .map(s=>'<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>').join("");
-  $("count").textContent = view==="applied" ? t("共 "+rows.length+" 个申请过的职位",rows.length+" applications") : view==="bin" ? t("回收站里有 "+rows.length+" 个职位",rows.length+" jobs in the recycle bin") : view==="tt" ? t("显示 "+rows.length+" / "+ttAll.length+" 个 tenure-track 职位","Showing "+rows.length+" / "+ttAll.length+" tenure-track jobs") : t("显示 "+rows.length+" / "+all.length+" 条（另有 "+ttAll.length+" 个 tenure-track 职位单独列在最后一个标签页）","Showing "+rows.length+" / "+all.length+" jobs ("+ttAll.length+" tenure-track jobs are listed separately in their own tab)");
+  $("count").textContent = view==="applied" ? t("共 "+rows.length+" 个申请过的职位",rows.length+" applications") : view==="bin" ? t("回收站：已取消 "+rows.filter(isCancel).length+" 个，tenure-track "+rows.filter(j=>!isCancel(j)).length+" 个","Recycle bin: "+rows.filter(isCancel).length+" cancelled, "+rows.filter(j=>!isCancel(j)).length+" tenure-track") : t("显示 "+rows.length+" / "+all.length+" 条（另有 "+ttAll.length+" 个 tenure-track 职位放在回收站里）","Showing "+rows.length+" / "+all.length+" jobs ("+ttAll.length+" tenure-track jobs are in the recycle bin)");
   document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===view));
-  $("view").innerHTML = ({table:vTable,board:vBoard,timeline:vTimeline,due:vDue,new:vNew,applied:vApplied,bin:vBin,tt:vTT}[view]||vTable)(rows);
+  $("view").innerHTML = ({table:vTable,board:vBoard,timeline:vTimeline,due:vDue,new:vNew,applied:vApplied,bin:vBin}[view]||vTable)(rows);
 }
 function fillFilters(){
   const keep = id => $(id).value;
   const opt=(id,vals,lab)=>{const cur=keep(id); $(id).innerHTML='<option value="">'+t("全部","All")+'</option>'+vals.map(v=>'<option value="'+esc(v)+'"'+(v===cur?" selected":"")+'>'+esc(lab?lab(v):v)+'</option>').join("");};
   opt("fSt",[...new Set(jobs().map(j=>j.st))].sort(), v=>isEn()?enOf("place",v,v):v);
   opt("fType",[...new Set(jobs().map(j=>j.type))].sort(), typeL);
-  opt("fStatus",STATUS, stLabel);
+  opt("fStatus",STATUS.map(s=>s||"__none"), v=>stLabel(v==="__none"?"":v));
   opt("fCat",[...new Set(jobs().map(catOf))], catL);
 }
 
@@ -285,7 +292,7 @@ function openAdd(){
 /* ---------- events ---------- */
 document.addEventListener("change", e=>{
   const t=e.target;
-  if(t.dataset.status){ S.status[t.dataset.status]=t.value; save(); render(); }
+  if(t.dataset.status!==undefined && t.matches("select")){ if(t.value) S.status[t.dataset.status]=t.value; else delete S.status[t.dataset.status]; save(); render(); }
   else if(t.dataset.ck){ const [id,m]=t.dataset.ck.split("|"); (S.checks[id]=S.checks[id]||{})[m]=t.checked; save(); }
 });
 document.addEventListener("input", e=>{
@@ -295,7 +302,7 @@ document.addEventListener("input", e=>{
 });
 document.addEventListener("click", e=>{
   const rs=e.target.closest("[data-restore]");
-  if(rs){ S.status[rs.dataset.restore]="待研究"; save(); render(); return; }
+  if(rs){ delete S.status[rs.dataset.restore]; save(); render(); return; }
   const sb=e.target.closest("[data-sorta]");
   if(sb){ const a=sb.dataset.sorta, b=sb.dataset.sortb, cur=$("fSort").value; $("fSort").value = (cur===a && b) ? b : a; render(); return; }
   const t=e.target.closest("[data-open],[data-close],[data-del]"); if(!t) return;
@@ -318,8 +325,8 @@ $("addBtn").addEventListener("click", openAdd);
 let dragId=null;
 document.addEventListener("dragstart", e=>{ const c=e.target.closest&&e.target.closest("[data-drag]"); if(c){ dragId=c.dataset.drag; e.dataTransfer.setData("text/plain",dragId);} });
 document.addEventListener("dragover", e=>{ const c=e.target.closest&&e.target.closest("[data-col]"); if(c){ e.preventDefault(); } });
-document.addEventListener("drop", e=>{ const c=e.target.closest&&e.target.closest("[data-col]"); if(c&&dragId){ e.preventDefault(); S.status[dragId]=c.dataset.col; dragId=null; save(); render(); } });
-function route(){ const h=location.hash.replace("#",""); view=["table","board","timeline","due","new","applied","tt","bin"].includes(h)?h:"table"; render(); }
+document.addEventListener("drop", e=>{ const c=e.target.closest&&e.target.closest("[data-col]"); if(c&&dragId){ e.preventDefault(); if(c.dataset.col) S.status[dragId]=c.dataset.col; else delete S.status[dragId]; dragId=null; save(); render(); } });
+function route(){ const h=location.hash.replace("#",""); view=["table","board","timeline","due","new","applied","bin"].includes(h)?h:(h==="tt"?"bin":"table"); render(); }
 window.addEventListener("hashchange", route);
 
 loadLocal(); applyStatic(); setSave("loading"); fillFilters(); route(); connect();

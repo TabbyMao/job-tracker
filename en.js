@@ -9,7 +9,7 @@ fallback: {
   src:"Job board", startNote:"Start date not yet verified; check the posting.", refNote:"Not yet verified; check the posting.", find:"the school name"
 },
 mat: {CL:"Cover letter",CV:"CV",TS:"Teaching statement",RS:"Research statement",TE:"Teaching evaluations / evidence of teaching effectiveness",TP:"Teaching portfolio",DS:"Diversity / inclusive teaching statement",SS:"Service statement",LP:"Sample lesson plan",TR:"Transcripts",REF3:"3 letters (at least 1 on teaching)",REF2:"2 letters (1 on teaching)",REFc:"Contact info for 3 references",AMS:"AMS cover sheet",PL:"Publication list",CT:"List of courses taught as instructor",CHK:"Check the materials list on the official page"},
-status: {"待研究":"To research","准备材料":"Preparing","已提交":"Submitted","面试":"Interview","Offer":"Offer","被拒":"Rejected","取消":"Cancelled"},
+status: {"重要":"Important","已提交":"Submitted","面试":"Interview","Offer":"Offer","被拒":"Rejected","取消":"Cancelled"},
 grad: {ok:"ABD / master's OK",byStart:"PhD by start date",risk:"Eligibility risk",unknown:"Not stated"},
 visa: {no:"No sponsorship",limited:"Limited sponsorship",unknown:"Visa not stated"},
 cap: {exempt:"H-1B cap-exempt",subject:"H-1B lottery",unknown:"H-1B cap unknown"},
