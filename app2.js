@@ -9,7 +9,7 @@ const days = iso => { const d=parse(iso); return d? Math.round((d-today)/8640000
 const jobs = () => CATALOG.concat(S.custom||[]);
 const statusOf = j => { const s = S.status[j.id] || ""; return s==="已拒 / 放弃" ? "取消" : s==="待研究" ? "" : s==="准备材料" ? "重要" : s; };
 const stCls = j => ({"重要":" imp","被拒":" rej","Offer":" offer"}[statusOf(j)]||"");
-(()=>{ const st=document.createElement("style"); st.textContent=`tr.imp td{background:#fff7e0}tr.imp:hover td{background:#fff1cc}tr.imp td:first-child{box-shadow:inset 4px 0 0 #e0a100}tr.imp .t,.item.imp .what .t,.card.imp .t{font-weight:800}.item.imp,.card.imp{background:#fff7e0;border-color:#f0d58a}.impstar{color:#d99600;font-weight:800}.subcheck{color:var(--good);font-weight:800}select.st-imp{background:#fff1cc;border-color:#e0a100;font-weight:700}`; document.head.appendChild(st); })();
+(()=>{ const st=document.createElement("style"); st.textContent=`tr.imp td{background:#fff7e0}tr.imp:hover td{background:#fff1cc}tr.imp td:first-child{box-shadow:inset 4px 0 0 #e0a100}tr.imp .t,.item.imp .what .t,.card.imp .t{font-weight:800}.item.imp,.card.imp{background:#fff7e0;border-color:#f0d58a}.impstar{color:#d99600;font-weight:800}.subcheck{color:var(--good);font-weight:800}td.dlc,td.stc{width:1%}td.dlc .mono{white-space:nowrap}td.dlc small{overflow-wrap:anywhere;min-width:150px}.tablebox tbody td:first-child{width:20%}.tablebox tbody td:nth-child(7){width:20%}select.st-imp{background:#fff1cc;border-color:#e0a100;font-weight:700}`; document.head.appendChild(st); })();
 const isCancel = j => statusOf(j)==="取消";
 const expired = j => { const n=days(j.dl); return n!==null && n<0 && j.hard; };
 const fmt = d => (d.getMonth()+1)+"/"+d.getDate();
@@ -119,7 +119,7 @@ function vTable(rows){
   return '<div class="tablebox"><table><thead><tr>'+sortTh(t('学校 / 职位','School / Position'),'inst','instDesc')+'<th>'+t("地点","Location")+'</th><th>'+t("类别 / 类型","Category / Type")+'</th>'+sortTh(t('截止日期','Deadline'),'dlAsc','dlDesc')+sortTh(t('入职时间','Start date'),'start','startDesc')+'<th>'+t("推荐信","References")+'</th><th>'+t("毕业资格","Eligibility")+'</th><th>'+t("身份","Visa")+'</th><th>'+t("状态","Status")+'</th><th>'+t("链接","Link")+'</th>'+sortTh(t('匹配','Match'),'match','matchDesc')+'</tr></thead><tbody>'+
   rows.map(j=>'<tr class="'+(j.match==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+stCls(j)+'">'+
     '<td>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button><small>'+esc(X(j,"title"))+'</small></td>'+
-    '<td>'+esc(X(j,"city"))+', '+esc(X(j,"st"))+'</td><td>'+esc(catL(catOf(j)))+'<small>'+esc(typeL(j.type))+'</small></td><td>'+dlCell(j)+'</td><td>'+startCell(j)+'</td><td>'+refCell(j)+'</td>'+
+    '<td>'+esc(X(j,"city"))+', '+esc(X(j,"st"))+'</td><td>'+esc(catL(catOf(j)))+'<small>'+esc(typeL(j.type))+'</small></td><td class="dlc">'+dlCell(j)+'</td><td class="stc">'+startCell(j)+'</td><td>'+refCell(j)+'</td>'+
     '<td>'+gradPill(j)+'<small>'+esc(X(j,"minQual"))+'</small></td>'+
     '<td><span class="pill '+j.visa+'">'+visaL(j.visa)+'</span><small>'+capL(capOf(j))+'</small></td>'+
     '<td>'+statusSelect(j)+'</td>'+
