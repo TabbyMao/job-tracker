@@ -19,7 +19,7 @@ const STATUS = ["","重要","已提交","面试","Offer","被拒","取消"];
 const APPLIED = ["Offer","面试","已提交","被拒"];
 const stLabel = s => s==="" ? t("未标记","Not marked") : (isEn() ? enOf("status",s,s) : s);
 const SUBMITTED = ["已提交","面试","Offer"];
-const mark = j => (statusOf(j)==="重要" ? '<span class="impstar" title="'+t("重要","Important")+'">★</span> ' : "") + (SUBMITTED.includes(statusOf(j)) ? '<span class="subcheck" title="'+t("已提交","Submitted")+'">✓</span> ' : "");
+const mark = j => (SUBMITTED.includes(statusOf(j)) ? '<span class="subcheck" title="'+t("已提交","Submitted")+'">✓</span> ' : "");
 const GRAD = {ok:"接受 ABD / 硕士",byStart:"入职前拿到博士",risk:"资格限制",unknown:"未说明"};
 const VISA = {no:"明确不担保",limited:"担保有限制",unknown:"签证未说明"};
 const CAP = {exempt:"H-1B 不占名额",subject:"H-1B 需抽签",unknown:"H-1B 待确认"};
