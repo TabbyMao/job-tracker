@@ -112,7 +112,7 @@ static: {
  legend1:'<span class="pill risk">Eligibility risk</span> Starts too early or requires the PhD in hand',
  legend2:'<span class="pill unv">Unverified</span> Only confirmed that the job exists',
  srcTitle:"Live job sources: hundreds of open jobs across these",
- srcIntro:"The tracker only includes jobs I have checked one by one. To see every open job at once, browse these sources, and record good ones with Add job at the top right.",
+ srcIntro:"New jobs that fit are collected from these sources automatically every night. For sites that block automated access, such as HigherEdJobs, copy the job page into Add job at the top right and it is read in for you.",
  "src_https://jobs.chronicle.com/jobs/mathematics/united-states/":'<a href="https://jobs.chronicle.com/jobs/mathematics/united-states/" target="_blank" rel="noopener">Chronicle, mathematics</a>: about 300 open US jobs, including community colleges and teaching-focused schools',
  "src_https://www.higheredjobs.com/search/advanced_action.cfm?JobCat=104":'<a href="https://www.higheredjobs.com/search/advanced_action.cfm?JobCat=104" target="_blank" rel="noopener">HigherEdJobs, mathematics</a>: state universities, community colleges, adjunct pools',
  "src_https://www.mathjobs.org/jobs/list":'<a href="https://www.mathjobs.org/jobs/list" target="_blank" rel="noopener">MathJobs</a>: university teaching jobs, plus non-university employers such as AoPS and AMS',
