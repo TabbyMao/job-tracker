@@ -225,7 +225,9 @@ footer{font-size:12.5px;line-height:1.7}
     <a href="#timeline" data-v="timeline">时间线</a>
     <a href="#due" data-v="due">即将到期</a>
     <a href="#new" data-v="new">每周新增</a>
+    <a href="#applied" data-v="applied">我的申请</a>
     <a href="#tt" data-v="tt">Tenure-track（单列）</a>
+    <a href="#bin" data-v="bin">回收站</a>
     <span class="spacer"></span>
     <button class="btn sm" id="addBtn" type="button">＋ 添加职位</button>
   </nav>
@@ -296,9 +298,13 @@ footer{font-size:12.5px;line-height:1.7}
 <div id="cmpbar"><span id="cmpTxt"></span><button class="btn sm" id="cmpGo" type="button">并排比较</button><button class="btn sm ghost" id="cmpClear" type="button">清空</button></div>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 
+<script src="en.js"></script>
+<script src="app1.js"></script>
 <script>
+/* old constants, now in app1.js
 const MAT = {CL:"Cover letter",CV:"CV",TS:"Teaching statement",RS:"Research statement",TE:"教学评价 / 教学成效证据",TP:"Teaching portfolio",DS:"Diversity / inclusive teaching statement",SS:"Service statement",LP:"Lesson plan 样例",TR:"成绩单",REF3:"3 封推荐信（至少 1 封谈教学）",REF2:"2 封推荐信（1 封谈教学）",REFc:"3 位推荐人联系方式",AMS:"AMS cover sheet",PL:"Publication list",CT:"独立授课清单",CHK:"核对官方页面的材料清单"};
-const STATUS = ["待研究","准备材料","已提交","面试","Offer","已拒 / 放弃"];
+const STATUS = ["待研究","准备材料","已提交","面试","Offer","被拒","取消"];
+const APPLIED = ["Offer","面试","已提交","被拒"];
 const GRAD = {ok:"接受 ABD / 硕士",byStart:"入职前拿到博士",risk:"资格限制",unknown:"未说明"};
 const VISA = {no:"明确不担保",limited:"担保有限制",unknown:"签证未说明"};
 const CAP = {exempt:"H-1B 不占名额",subject:"H-1B 需抽签",unknown:"H-1B 待确认"};
@@ -332,6 +338,7 @@ const refCell = j => { const r=refOf(j); return '<span class="pill '+({letters:"
 const MATCH = {strong:"Strong match",good:"较合适",check:"需自行判断"};
 const MJ="https://www.mathjobs.org/jobs/list", CHR="https://jobs.chronicle.com/jobs/mathematics/united-states/", CHRNJ="https://jobs.chronicle.com/jobs/mathematics/new-jersey/";
 
+*/
 const CATALOG = [
  {id:"harvard-prec",inst:"Harvard University",title:"Preceptor in Mathematics",city:"Cambridge",st:"MA",type:"Preceptor",start:"2027-07-01",dl:"2026-12-01",hard:false,dlNote:"12/1 前收到的申请获完整考虑；MathJobs 截止栏为 2026/12/01 23:59:59（未注明时区）。11/18 复核仍在招",minQual:"数学、数学教育或相关领域的高级学位；偏好 active learning 与指导其他教师的经验",grad:"ok",gradNote:"只要求高级学位，不要求入职时已有博士",visa:"unknown",visaNote:"启事未提及签证",match:"strong",why:"纯教学岗，核心是入门微积分与线代教学和助教培训",load:"每学期合教 2 门入门课，加行政与 TA 培训；首聘 3 年",salary:"$83,600–$90,100",mats:["CL","CV","TS","LP","TP","SS","REF3"],url:"https://www.mathjobs.org/jobs/list/28740",src:"MathJobs / Harvard Math",added:"2026-11-15",v:1},
  {id:"harvard-lect",inst:"Harvard University",title:"Lecturer in Mathematics",city:"Cambridge",st:"MA",type:"Lecturer",start:"2027-07-01",dl:"2026-11-30",hard:false,dlNote:"启事写 Priority will be given to applications received before December 1，所以优先期最后一天是 11/30；MathJobs 截止栏为 2026/12/01 23:59:59（未注明时区）。11/18 复核仍在招",minQual:"入职前取得数学或相关学科博士；有本科数学教学经验",grad:"risk",gradNote:"7 月 1 日入职前须已取得博士。夏季毕业需确认学位授予日期是否赶得上",visa:"unknown",visaNote:"启事未提及签证",match:"good",why:"要求本科教学经验和对课程设置的理解；但入职日早",load:"每学期 2 门课；聘期 1 年",salary:"$70,300–$72,900",mats:["CL","CV","TS","TP","SS","REF3"],url:"https://www.mathjobs.org/jobs/list/28741",src:"MathJobs",added:"2026-11-15",v:1},
@@ -542,7 +549,7 @@ const CATALOG = [
  /*__NEW_JOBS__*/
 ];
 
-/* ---------- state ---------- */
+if(false){ /* old app code, now in app2.js */
 let S = {v:1, ts:0, status:{}, checks:{}, notes:{}, custom:[]};
 let cmp = new Set(), view = "table", dbRef = null, saveTimer = null;
 const $ = id => document.getElementById(id);
@@ -551,7 +558,8 @@ const today = new Date(); today.setHours(0,0,0,0);
 const parse = iso => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); return m? new Date(+m[1],+m[2]-1,+m[3]) : null; };
 const days = iso => { const d=parse(iso); return d? Math.round((d-today)/86400000) : null; };
 const jobs = () => CATALOG.concat(S.custom||[]);
-const statusOf = j => S.status[j.id] || "待研究";
+const statusOf = j => { const s = S.status[j.id] || "待研究"; return s==="已拒 / 放弃" ? "取消" : s; };
+const isCancel = j => statusOf(j)==="取消";
 const expired = j => { const n=days(j.dl); return n!==null && n<0 && j.hard; };
 const fmt = d => (d.getMonth()+1)+"/"+d.getDate();
 
@@ -593,8 +601,10 @@ function filtered(){
   const q=$("q").value.trim().toLowerCase(), st=$("fSt").value, ty=$("fType").value, dlf=$("fDl").value,
         g=$("fGrad").value, ca=$("fCat").value, sk=$("fStart").value, rf=$("fRef").value, cp=$("fCap").value, vi=$("fVisa").value, ss=$("fStatus").value, m=$("fMatch").value, showExp=$("showExp").checked;
   return jobs().filter(j=>{
-    if((view==="tt")!==isTT(j)) return false;
-    if(!showExp && expired(j)) return false;
+    if(view==="bin"){ if(!isCancel(j)) return false; }
+    else if(isCancel(j)) return false;
+    else if(view==="applied"){ if(!APPLIED.includes(statusOf(j))) return false; }
+    else { if((view==="tt")!==isTT(j)) return false; if(!showExp && expired(j)) return false; }
     if(q && !(j.inst+" "+j.title+" "+j.city).toLowerCase().includes(q)) return false;
     if(st && j.st!==st) return false;
     if(ty && j.type!==ty) return false;
@@ -650,9 +660,8 @@ const gradPill = j => '<span class="pill '+j.grad+'">'+GRAD[j.grad]+'</span>';
 /* ---------- views ---------- */
 function vTable(rows){
   if(!rows.length) return '<div class="empty">没有符合筛选条件的职位。</div>';
-  return '<div class="tablebox"><table><thead><tr><th>比较</th>'+sortTh('学校 / 职位','inst','instDesc')+'<th>地点</th><th>类别 / 类型</th>'+sortTh('截止日期','dlAsc','dlDesc')+sortTh('入职时间','start','startDesc')+'<th>推荐信</th><th>毕业资格</th><th>身份</th>'+sortTh('匹配','match','matchDesc')+'<th>状态</th><th>链接</th></tr></thead><tbody>'+
-  rows.map(j=>'<tr class="'+(j.match==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+'">'+
-    '<td><input type="checkbox" data-cmp="'+esc(j.id)+'"'+(cmp.has(j.id)?" checked":"")+' aria-label="加入比较"></td>'+
+  return '<div class="tablebox"><table><thead><tr>'+sortTh('学校 / 职位','inst','instDesc')+'<th>地点</th><th>类别 / 类型</th>'+sortTh('截止日期','dlAsc','dlDesc')+sortTh('入职时间','start','startDesc')+'<th>推荐信</th><th>毕业资格</th><th>身份</th>'+sortTh('匹配','match','matchDesc')+'<th>状态</th><th>链接</th></tr></thead><tbody>'+
+  rows.map(j=>'<tr class="'+(j.match==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+(statusOf(j)==="被拒"?" rej":"")+'">'+
     '<td><button class="t" data-open="'+esc(j.id)+'">'+esc(j.inst)+'</button><small>'+esc(j.title)+'</small></td>'+
     '<td>'+esc(j.city)+', '+esc(j.st)+'</td><td>'+esc(catOf(j))+'<small>'+esc(j.type)+'</small></td><td>'+dlCell(j)+'</td><td>'+startCell(j)+'</td><td>'+refCell(j)+'</td>'+
     '<td>'+gradPill(j)+'<small>'+esc(j.minQual)+'</small></td>'+
@@ -666,7 +675,7 @@ function sortTh(label,a,b){
   return '<th><button class="sortbtn'+(on?" on":"")+'" type="button" data-sorta="'+a+'" data-sortb="'+(b||"")+'" title="点击排序">'+label+arrow+'</button></th>';
 }
 function vBoard(rows){
-  return '<div class="board">'+STATUS.map(s=>{
+  return '<div class="board">'+STATUS.filter(s=>s!=="取消").map(s=>{
     const list=rows.filter(j=>statusOf(j)===s);
     return '<div class="col" data-col="'+s+'"><h3><span>'+s+'</span><span class="mono">'+list.length+'</span></h3>'+
       list.map(j=>{const n=days(j.dl); return '<div class="card '+(j.match==="strong"?"strong":"")+'" draggable="true" data-drag="'+esc(j.id)+'">'+
@@ -693,12 +702,24 @@ function vTimeline(rows){
 function vList(rows){
   return '<div class="list">'+rows.map(j=>{const n=days(j.dl);
     const cls=n!==null&&n<=7?"urgent":n!==null&&n<=21?"soon":"";
-    return '<div class="item '+(j.match==="strong"?"strong":"")+'"><div class="when"><b>'+(j.dl||"滚动")+'</b><span class="'+cls+'">'+(n===null?"招满为止":n<0?"优先期已过":n===0?"今天":"还剩 "+n+" 天")+'</span></div>'+
+    const stc=statusOf(j)==="被拒"?" rej":statusOf(j)==="Offer"?" offer":"";
+    return '<div class="item '+(j.match==="strong"?"strong":"")+stc+'"><div class="when"><b>'+(j.dl||"滚动")+'</b><span class="'+cls+'">'+(n===null?"招满为止":n<0?"优先期已过":n===0?"今天":"还剩 "+n+" 天")+'</span></div>'+
      '<div class="what"><b><button class="t" data-open="'+esc(j.id)+'">'+esc(j.inst)+'</button></b> '+matchPill(j)+' '+gradPill(j)+' <span class="pill">'+START[startKind(j)]+'</span> <span class="pill">'+refLabel(j)+'</span><small>'+esc(j.title)+' · '+esc(j.city)+', '+esc(j.st)+' · '+esc(j.dlNote||"")+'</small></div>'+
-     '<div>'+statusSelect(j)+'</div></div>';}).join("")+'</div>';
+     '<div>'+(view==="bin"?'<button class="btn sm ghost" type="button" data-restore="'+esc(j.id)+'">恢复</button>':statusSelect(j))+'</div></div>';}).join("")+'</div>';
+}
+function vApplied(rows){
+  if(!rows.length) return '<div class="empty">还没有申请过的职位。把状态改成「已提交」「面试」「Offer」或「被拒」后，职位会出现在这里。</div>';
+  const ord={Offer:0,"面试":1,"已提交":2,"被拒":3};
+  const list=rows.slice().sort((a,b)=>(ord[statusOf(a)]-ord[statusOf(b)]) || a.inst.localeCompare(b.inst));
+  const n=s=>rows.filter(j=>statusOf(j)===s).length;
+  return '<p class="legend">所有投过的职位，包括 tenure-track 和已过截止日的。Offer '+n("Offer")+' · 面试 '+n("面试")+' · 已提交 '+n("已提交")+' · 被拒 '+n("被拒")+'。被拒的显示为淡色。</p>'+vList(list);
+}
+function vBin(rows){
+  if(!rows.length) return '<div class="empty">回收站是空的。把职位状态改成「取消」，它就会移到这里，不再出现在其他视图中。</div>';
+  return '<p class="legend">状态为「取消」的职位。点「恢复」会把状态改回「待研究」并放回原来的列表。</p>'+vList(rows);
 }
 function vDue(rows){
-  const open=rows.filter(j=>!["已提交","面试","Offer","已拒 / 放弃"].includes(statusOf(j)));
+  const open=rows.filter(j=>!["已提交","面试","Offer","被拒","取消"].includes(statusOf(j)));
   const a=open.filter(j=>{const n=days(j.dl);return n!==null&&n>=0&&n<=14;}), b=open.filter(j=>{const n=days(j.dl);return n!==null&&n>14&&n<=30;});
   const late=open.filter(j=>{const n=days(j.dl);return n!==null&&n<0&&!j.hard;});
   let h="";
@@ -720,16 +741,13 @@ function vNew(rows){
 }
 
 function render(){
-  const all=jobs().filter(j=>!isTT(j)), ttAll=jobs().filter(isTT), live=all.filter(j=>!expired(j)), rows=filtered();
+  const all=jobs().filter(j=>!isTT(j)&&!isCancel(j)), ttAll=jobs().filter(j=>isTT(j)&&!isCancel(j)), live=all.filter(j=>!expired(j)), rows=filtered();
   const due=live.filter(j=>{const n=days(j.dl);return n!==null&&n>=0&&n<=14 && statusOf(j)!=="已提交";}).length;
-  $("stats").innerHTML=[[live.length,"未过期的职位"],[live.filter(j=>j.match==="strong").length,"Strong match"],[due,"14 天内到期且未提交"],[all.filter(j=>["已提交","面试","Offer"].includes(statusOf(j))).length,"已提交"]]
+  $("stats").innerHTML=[[live.length,"未过期的职位"],[live.filter(j=>j.match==="strong").length,"Strong match"],[due,"14 天内到期且未提交"],[jobs().filter(j=>APPLIED.includes(statusOf(j))).length,"已申请"]]
     .map(s=>'<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>').join("");
-  $("count").textContent = view==="tt" ? "显示 "+rows.length+" / "+ttAll.length+" 个 tenure-track 职位" : "显示 "+rows.length+" / "+all.length+" 条（另有 "+ttAll.length+" 个 tenure-track 职位单独列在最后一个标签页）";
+  $("count").textContent = view==="applied" ? "共 "+rows.length+" 个申请过的职位" : view==="bin" ? "回收站里有 "+rows.length+" 个职位" : view==="tt" ? "显示 "+rows.length+" / "+ttAll.length+" 个 tenure-track 职位" : "显示 "+rows.length+" / "+all.length+" 条（另有 "+ttAll.length+" 个 tenure-track 职位单独列在最后一个标签页）";
   document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===view));
-  $("view").innerHTML = ({table:vTable,board:vBoard,timeline:vTimeline,due:vDue,new:vNew,tt:r=>'<p class="legend">教学型院校的 tenure-track 助理教授岗位。竞争通常比 lecturer 岗激烈，所以单独放在这里，不计入上方的统计，也不出现在表格、看板、时间线、即将到期和每周新增里。筛选和排序在这里同样可用。</p>'+vTable(r)}[view]||vTable)(rows);
-  $("cmpbar").classList.toggle("on", cmp.size>=1);
-  $("cmpTxt").textContent="已选 "+cmp.size+" 个职位"+(cmp.size<2?"，再选一个即可比较":"");
-  $("cmpGo").disabled = cmp.size<2;
+  $("view").innerHTML = ({table:vTable,board:vBoard,timeline:vTimeline,due:vDue,new:vNew,applied:vApplied,bin:vBin,tt:r=>'<p class="legend">教学型院校的 tenure-track 助理教授岗位。竞争通常比 lecturer 岗激烈，所以单独放在这里，不计入上方的统计，也不出现在表格、看板、时间线、即将到期和每周新增里。筛选和排序在这里同样可用。</p>'+vTable(r)}[view]||vTable)(rows);
 }
 function fillFilters(){
   const keep = id => $(id).value;
@@ -799,6 +817,8 @@ document.addEventListener("input", e=>{
   else if(t.closest && t.closest(".filters")) render();
 });
 document.addEventListener("click", e=>{
+  const rs=e.target.closest("[data-restore]");
+  if(rs){ S.status[rs.dataset.restore]="待研究"; save(); render(); return; }
   const sb=e.target.closest("[data-sorta]");
   if(sb){ const a=sb.dataset.sorta, b=sb.dataset.sortb, cur=$("fSort").value; $("fSort").value = (cur===a && b) ? b : a; render(); return; }
   const t=e.target.closest("[data-open],[data-close],[data-del]"); if(!t) return;
@@ -822,10 +842,12 @@ let dragId=null;
 document.addEventListener("dragstart", e=>{ const c=e.target.closest&&e.target.closest("[data-drag]"); if(c){ dragId=c.dataset.drag; e.dataTransfer.setData("text/plain",dragId);} });
 document.addEventListener("dragover", e=>{ const c=e.target.closest&&e.target.closest("[data-col]"); if(c){ e.preventDefault(); } });
 document.addEventListener("drop", e=>{ const c=e.target.closest&&e.target.closest("[data-col]"); if(c&&dragId){ e.preventDefault(); S.status[dragId]=c.dataset.col; dragId=null; save(); render(); } });
-function route(){ const h=location.hash.replace("#",""); view=["table","board","timeline","due","new","tt"].includes(h)?h:"table"; render(); }
+function route(){ const h=location.hash.replace("#",""); view=["table","board","timeline","due","new","applied","tt","bin"].includes(h)?h:"table"; render(); }
 window.addEventListener("hashchange", route);
 
 loadLocal(); fillFilters(); route(); connect();
+}
 </script>
+<script src="app2.js"></script>
 </body>
 </html>
