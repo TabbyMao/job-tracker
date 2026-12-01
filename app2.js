@@ -8,6 +8,7 @@ const parse = iso => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||""); return
 const days = iso => { const d=parse(iso); return d? Math.round((d-today)/86400000) : null; };
 const jobs = () => CATALOG.concat(S.custom||[]);
 const statusOf = j => { const s = S.status[j.id] || ""; return s==="已拒 / 放弃" ? "取消" : s==="待研究" ? "" : s==="准备材料" ? "重要" : s; };
+const effMatch = j => statusOf(j)==="重要" ? "strong" : (j.match==="strong" ? "good" : j.match);
 const stCls = j => ({"重要":" imp","被拒":" rej","Offer":" offer"}[statusOf(j)]||"");
 (()=>{ const st=document.createElement("style"); st.textContent=`tr.imp td{background:#fff7e0}tr.imp:hover td{background:#fff1cc}tr.imp td:first-child{box-shadow:inset 4px 0 0 #e0a100}tr.imp .t,.item.imp .what .t,.card.imp .t{font-weight:800}.item.imp,.card.imp{background:#fff7e0;border-color:#f0d58a}.impstar{color:#d99600;font-weight:800}.subcheck{color:var(--good);font-weight:800}td.dlc,td.stc{width:1%}td.dlc .mono{white-space:nowrap}td.dlc small{overflow-wrap:anywhere;min-width:150px}.tablebox tbody td:first-child{width:20%}.tablebox tbody td:nth-child(7){width:20%}select.st-imp{background:#fff1cc;border-color:#e0a100;font-weight:700}`; document.head.appendChild(st); })();
 const isCancel = j => statusOf(j)==="取消";
@@ -71,14 +72,14 @@ function filtered(){
     if(g && j.grad!==g) return false;
     if(vi==="okonly"){ if(j.visa==="no") return false; } else if(vi && j.visa!==vi) return false;
     if(ss && statusOf(j)!==(ss==="__none"?"":ss)) return false;
-    if(m && j.match!==m) return false;
+    if(m && effMatch(j)!==m) return false;
     return true;
   }).sort(sorter($("fSort").value));
 }
 function sorter(mode){
   const mo={strong:0,good:1,check:2}, so={summer:0,fall:1,spring:0,asap:2,term:3,unknown:4};
   const I=j=>String(X(j,"inst")||"");
-  const tie=(a,b)=>(mo[a.match]-mo[b.match]) || I(a).localeCompare(I(b));
+  const tie=(a,b)=>(mo[effMatch(a)]-mo[effMatch(b)]) || I(a).localeCompare(I(b));
   const r=n=>n===null?2:(n<0?1.5:1);
   const byDl=(a,b,dir)=>{ const x=days(a.dl), y=days(b.dl);
     if(r(x)!==r(y)) return r(x)-r(y);
@@ -89,9 +90,9 @@ function sorter(mode){
   if(mode==="startDesc") return (a,b)=>{ const g=j=>{const k=startKind(j); return k==="unknown"?3:k==="term"?2:k==="asap"?1:0;};
     if(g(a)!==g(b)) return g(a)-g(b);
     return String(b.start).localeCompare(String(a.start)) || byDl(a,b,1); };
-  if(mode==="matchDesc") return (a,b)=>(mo[b.match]-mo[a.match]) || byDl(a,b,1);
+  if(mode==="matchDesc") return (a,b)=>(mo[effMatch(b)]-mo[effMatch(a)]) || byDl(a,b,1);
   if(mode==="instDesc") return (a,b)=>I(b).localeCompare(I(a)) || byDl(a,b,1);
-  if(mode==="match") return (a,b)=>(mo[a.match]-mo[b.match]) || byDl(a,b,1);
+  if(mode==="match") return (a,b)=>(mo[effMatch(a)]-mo[effMatch(b)]) || byDl(a,b,1);
   if(mode==="start") return (a,b)=>(so[startKind(a)]-so[startKind(b)]) || String(a.start).localeCompare(String(b.start)) || byDl(a,b,1);
   if(mode==="added") return (a,b)=>String(b.added||"").localeCompare(String(a.added||"")) || byDl(a,b,1);
   if(mode==="inst") return (a,b)=>I(a).localeCompare(I(b)) || byDl(a,b,1);
@@ -109,7 +110,7 @@ function dlCell(j){
   return '<span class="mono">'+esc(j.dl)+'</span> '+p+'<small>'+(j.hard?t("硬性截止","Hard deadline"):t("优先审核","Priority review"))+'</small>';
 }
 const statusSelect = j => '<select class="'+(statusOf(j)==="重要"?"st-imp":"")+'" data-status="'+esc(j.id)+'" aria-label="'+t("申请状态","Application status")+'">'+STATUS.map(s=>'<option value="'+s+'"'+(s===statusOf(j)?" selected":"")+'>'+stLabel(s)+'</option>').join("")+'</select>';
-const matchPill = j => '<span class="pill '+j.match+'">'+matchL(j.match)+'</span>'+(j.v?'':' <span class="pill unv">'+t("待核实","Unverified")+'</span>');
+const matchPill = j => '<span class="pill '+effMatch(j)+'">'+matchL(effMatch(j))+'</span>'+(j.v?'':' <span class="pill unv">'+t("待核实","Unverified")+'</span>');
 const gradPill = j => '<span class="pill '+j.grad+'">'+gradL(j.grad)+'</span>';
 
 /* ---------- views ---------- */
@@ -117,7 +118,7 @@ const EMPTY = () => '<div class="empty">'+t("没有符合筛选条件的职位�
 function vTable(rows){
   if(!rows.length) return EMPTY();
   return '<div class="tablebox"><table><thead><tr>'+sortTh(t('学校 / 职位','School / Position'),'inst','instDesc')+'<th>'+t("地点","Location")+'</th><th>'+t("类别 / 类型","Category / Type")+'</th>'+sortTh(t('截止日期','Deadline'),'dlAsc','dlDesc')+sortTh(t('入职时间','Start date'),'start','startDesc')+'<th>'+t("推荐信","References")+'</th><th>'+t("毕业资格","Eligibility")+'</th><th>'+t("身份","Visa")+'</th><th>'+t("状态","Status")+'</th><th>'+t("链接","Link")+'</th>'+sortTh(t('匹配','Match'),'match','matchDesc')+'</tr></thead><tbody>'+
-  rows.map(j=>'<tr class="'+(j.match==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+stCls(j)+'">'+
+  rows.map(j=>'<tr class="'+(effMatch(j)==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+stCls(j)+'">'+
     '<td>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button><small>'+esc(X(j,"title"))+'</small></td>'+
     '<td>'+esc(X(j,"city"))+', '+esc(X(j,"st"))+'</td><td>'+esc(catL(catOf(j)))+'<small>'+esc(typeL(j.type))+'</small></td><td class="dlc">'+dlCell(j)+'</td><td class="stc">'+startCell(j)+'</td><td>'+refCell(j)+'</td>'+
     '<td>'+gradPill(j)+'<small>'+esc(X(j,"minQual"))+'</small></td>'+
@@ -134,7 +135,7 @@ function vBoard(rows){
   return '<div class="board">'+STATUS.filter(s=>s!=="取消").map(s=>{
     const list=rows.filter(j=>statusOf(j)===s);
     return '<div class="col" data-col="'+s+'"><h3><span>'+stLabel(s)+'</span><span class="mono">'+list.length+'</span></h3>'+
-      list.map(j=>{const n=days(j.dl); return '<div class="card '+(j.match==="strong"?"strong":"")+stCls(j)+'" draggable="true" data-drag="'+esc(j.id)+'">'+
+      list.map(j=>{const n=days(j.dl); return '<div class="card '+(effMatch(j)==="strong"?"strong":"")+stCls(j)+'" draggable="true" data-drag="'+esc(j.id)+'">'+
         '<b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b><small>'+esc(X(j,"title"))+'</small>'+
         '<small class="mono">'+(j.dl?esc(j.dl)+(n!==null&&n>=0?" · "+t("剩 "+n+" 天",n+"d left"):""):ROLL())+'</small>'+
         '<div>'+startCell(j)+' '+gradPill(j)+'</div>'+statusSelect(j)+'</div>';}).join("")+'</div>';
@@ -149,7 +150,7 @@ function vTimeline(rows){
   while((d-today)/86400000 < span){ ticks+='<span class="tl-tick" style="left:'+pct((d-today)/86400000)+'">'+d.getFullYear()+"/"+(d.getMonth()+1)+'</span>'; d=new Date(d.getFullYear(), d.getMonth()+1, 1); }
   let h='<div class="tl"><div class="tl-inner"><div class="tl-row"><span></span><div class="tl-track axis">'+ticks+'</div></div>'+
    dated.map(j=>{const n=days(j.dl); return '<div class="tl-row"><button class="lab" data-open="'+esc(j.id)+'" title="'+esc(X(j,"inst")+" · "+X(j,"title"))+'">'+esc(X(j,"inst"))+'</button>'+
-     '<div class="tl-track"><span class="tl-line" style="width:'+pct(n)+'"></span><span class="tl-dot '+(n<=7?"urgent":j.match==="strong"?"strong":"")+(j.hard?" hard":"")+'" style="left:'+pct(n)+'"></span>'+
+     '<div class="tl-track"><span class="tl-line" style="width:'+pct(n)+'"></span><span class="tl-dot '+(n<=7?"urgent":effMatch(j)==="strong"?"strong":"")+(j.hard?" hard":"")+'" style="left:'+pct(n)+'"></span>'+
      '<span class="tl-date" style="left:'+pct(n)+'">'+fmt(parse(j.dl))+' · '+stLabel(statusOf(j))+'</span></div></div>';}).join("")+'</div></div>'+
    '<div class="legend"><span>'+t("● 优先审核日","● Priority review date")+'</span><span>'+t("■ 硬性截止日","■ Hard deadline")+'</span><span>'+t("绿色为 strong match，红色为 7 天内","Green = strong match, red = within 7 days")+'</span></div>';
   if(roll.length) h+='<h2 class="sec">'+t("滚动审阅，没有固定日期（越早投越好）","Rolling review, no fixed date (apply early)")+'</h2>'+vList(roll);
@@ -159,7 +160,7 @@ function vList(rows){
   return '<div class="list">'+rows.map(j=>{const n=days(j.dl);
     const cls=n!==null&&n<=7?"urgent":n!==null&&n<=21?"soon":"";
     const stc=stCls(j);
-    return '<div class="item '+(j.match==="strong"?"strong":"")+stc+'"><div class="when"><b>'+(j.dl||ROLL())+'</b><span class="'+cls+'">'+(n===null?t("招满为止","Open until filled"):n<0?t("优先期已过","Priority date passed"):n===0?t("今天","Today"):leftTxt(n))+'</span></div>'+
+    return '<div class="item '+(effMatch(j)==="strong"?"strong":"")+stc+'"><div class="when"><b>'+(j.dl||ROLL())+'</b><span class="'+cls+'">'+(n===null?t("招满为止","Open until filled"):n<0?t("优先期已过","Priority date passed"):n===0?t("今天","Today"):leftTxt(n))+'</span></div>'+
      '<div class="what"><b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b> '+matchPill(j)+' '+gradPill(j)+' <span class="pill">'+startL(startKind(j))+'</span> <span class="pill">'+refLabel(j)+'</span><small>'+esc(X(j,"title"))+' · '+esc(X(j,"city"))+', '+esc(X(j,"st"))+' · '+esc(X(j,"dlNote")||"")+'</small></div>'+
      '<div>'+(view==="bin"&&isCancel(j)?'<button class="btn sm ghost" type="button" data-restore="'+esc(j.id)+'">'+t("恢复","Restore")+'</button>':statusSelect(j))+'</div></div>';}).join("")+'</div>';
 }
@@ -208,7 +209,7 @@ function vTT(r){ return '<p class="legend">'+t("教学型院校的 tenure-track 
 function render(){
   const all=jobs().filter(j=>!isTT(j)&&!isCancel(j)&&!isEarly(j)), ttAll=jobs().filter(j=>(isTT(j)||isEarly(j))&&!isCancel(j)), live=all.filter(j=>!expired(j)), rows=filtered();
   const due=live.filter(j=>{const n=days(j.dl);return n!==null&&n>=0&&n<=14 && statusOf(j)!=="已提交";}).length;
-  $("stats").innerHTML=[[live.length,t("未过期的职位","Open jobs")],[live.filter(j=>j.match==="strong").length,"Strong match"],[due,t("14 天内到期且未提交","Due in 14 days, not submitted")],[jobs().filter(j=>APPLIED.includes(statusOf(j))).length,t("已申请","Applied")]]
+  $("stats").innerHTML=[[live.length,t("未过期的职位","Open jobs")],[live.filter(j=>effMatch(j)==="strong").length,"Strong match"],[due,t("14 天内到期且未提交","Due in 14 days, not submitted")],[jobs().filter(j=>APPLIED.includes(statusOf(j))).length,t("已申请","Applied")]]
     .map(s=>'<div class="stat"><b>'+s[0]+'</b><span>'+s[1]+'</span></div>').join("");
   $("count").textContent = view==="applied" ? t("共 "+rows.length+" 个申请过的职位",rows.length+" applications") : view==="bin" ? t("回收站：已取消 "+rows.filter(isCancel).length+" 个，入职太早 "+rows.filter(j=>!isCancel(j)&&isEarly(j)).length+" 个，tenure-track "+rows.filter(j=>!isCancel(j)&&!isEarly(j)).length+" 个","Recycle bin: "+rows.filter(isCancel).length+" cancelled, "+rows.filter(j=>!isCancel(j)&&isEarly(j)).length+" start too early, "+rows.filter(j=>!isCancel(j)&&!isEarly(j)).length+" tenure-track") : t("显示 "+rows.length+" / "+all.length+" 条（另有 "+ttAll.length+" 个 tenure-track 或入职太早的职位放在回收站里）","Showing "+rows.length+" / "+all.length+" jobs ("+ttAll.length+" tenure-track or too-early jobs are in the recycle bin)");
   document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===view));

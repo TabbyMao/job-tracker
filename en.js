@@ -108,7 +108,7 @@ static: {
  opt_fVisa_all:"All", opt_fVisa_okonly:"Exclude no-sponsorship", opt_fVisa_no:"No sponsorship", opt_fVisa_limited:"Limited", opt_fVisa_unknown:"Not stated",
  opt_fMatch_all:"All", opt_fMatch_strong:"Strong match", opt_fMatch_good:"Good fit", opt_fMatch_check:"Judge for yourself",
  opt_fSort_dlAsc:"Deadline: soonest first", opt_fSort_dlDesc:"Deadline: latest first", opt_fSort_rollFirst:"Rolling first", opt_fSort_match:"Match: strong first", opt_fSort_matchDesc:"Match: judge-yourself first", opt_fSort_start:"Start date: earliest first", opt_fSort_startDesc:"Start date: latest first", opt_fSort_added:"Recently added first", opt_fSort_inst:"School A–Z", opt_fSort_instDesc:"School Z–A",
- legend0:'<span class="pill strong">Strong match</span> Values university teaching, and summer graduates can apply',
+ legend0:'<span class="pill strong">Strong match</span> Jobs you marked Important',
  legend1:'<span class="pill risk">Eligibility risk</span> Starts too early or requires the PhD in hand',
  legend2:'<span class="pill unv">Unverified</span> Only confirmed that the job exists',
  srcTitle:"Live job sources: hundreds of open jobs across these",
