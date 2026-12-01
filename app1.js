@@ -7,6 +7,7 @@ const HAS_CJK = /[　-〿㐀-鿿＀-￯]/;
 const enOf = (group,k,zh) => { const g=EN[group]||{}; return g[k]!=null ? g[k] : (zh!=null && !HAS_CJK.test(String(zh)) ? zh : (EN.fallbackWord||"—")); };
 function X(j,f){
   const v=j[f]; if(!isEn() || v==null) return v;
+  if(j.en && j.en[f]!=null) return j.en[f];
   const o=(EN.jobs||{})[j.id]; if(o && o[f]!=null) return o[f];
   const s=String(v); if(!HAS_CJK.test(s)) return v;
   const p=(EN.phrase||{})[s]; if(p!=null) return p;

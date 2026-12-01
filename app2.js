@@ -272,7 +272,13 @@ function openAdd(){
   const o=(v,zh,en)=>'<option value="'+v+'">'+t(zh,en)+'</option>';
   const L=(zh,en,inner,cls)=>'<label'+(cls?' class="'+cls+'"':'')+'>'+t(zh,en)+inner+'</label>';
   const cats=["高校教学岗","社区学院","教学型院校 tenure-track","K-12 私校","课程与内容开发","高校职员岗","测评与教材内容","数学软件与形式化","编辑与 AI 数学","其他"];
-  $("dlgBody").innerHTML='<h2>'+t("添加职位","Add a job")+'</h2><form class="add" id="addForm">'+
+  $("dlgBody").innerHTML='<h2>'+t("添加职位","Add a job")+'</h2>'+
+   '<div class="qa"><b>'+t("快速添加：粘贴网页内容，自动识别","Quick add: paste the posting and the fields are filled in for you")+'</b>'+
+   '<p class="legend">'+t("在职位页面按 Ctrl+A 全选、Ctrl+C 复制，粘贴到下面；一次粘贴多个职位也可以。链接可填可不填。识别结果请先核对再添加。","On the job page press Ctrl+A then Ctrl+C and paste below; several jobs at once is fine. The link is optional. Check the results before adding.")+'</p>'+
+   '<input type="url" id="qaUrl" placeholder="'+t("职位链接（可选）","Job link (optional)")+'">'+
+   '<textarea id="qaText" placeholder="'+t("把职位启事的全部内容粘贴在这里…","Paste the full job posting here…")+'"></textarea>'+
+   '<div class="row"><button class="btn" id="qaGo" type="button">'+t("自动识别","Read posting")+'</button><span id="qaMsg" class="legend"></span></div><div id="qaOut"></div></div>'+
+   '<h3 class="qa-or">'+t("或手动填写","Or fill in by hand")+'</h3><form class="add" id="addForm">'+
    L("学校","School",'<input type="text" id="aInst" required>')+L("职位名称","Position title",'<input type="text" id="aTitle" required>')+
    L("城市","City",'<input type="text" id="aCity">')+L("州（两位缩写）","State (2 letters)",'<input type="text" id="aSt" maxlength="2">')+
    L("岗位类别","Category",'<select id="aCat">'+cats.map(c=>'<option value="'+c+'">'+esc(catL(c))+'</option>').join("")+'</select>')+
@@ -289,6 +295,70 @@ function openAdd(){
    '<div class="full row"><button class="btn" type="submit">'+t("保存","Save")+'</button><button class="btn ghost" data-close type="button">'+t("取消","Cancel")+'</button></div></form>';
   $("dlg").showModal();
 }
+
+/* ---------- quick add (asks Claude) ---------- */
+let QA=[];
+function qaPrompt(text,url){
+  const today=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  return `You extract US job postings into JSON for a math PhD's job tracker. Today is ${today} (US Eastern time).
+The applicant finishes a pure-math PhD in summer 2027, can start no earlier than 2027-06-01, will need visa sponsorship later (F-1 OPT), has no publications, and wants teaching-focused or non-research math jobs.
+Return ONLY a JSON object {"jobs":[...]} with one object per distinct job in the text (usually one). Never invent facts: if something isn't stated, use "待核实" for text fields and null for dl.
+Fields (Chinese for the Chinese text fields, concise):
+- inst, title, city, st (2-letter state, or "远程" if remote), url (use "${url||""}" if given, else a direct job URL found in the text, else "")
+- cat: one of "高校教学岗","社区学院","教学型院校 tenure-track","高校职员岗","K-12 私校","课程与内容开发","测评与教材内容","数学软件与形式化","编辑与 AI 数学","其他"
+- type: e.g. "Lecturer / Instructor","Teaching Professor","Visiting（教学为主）","社区学院教职","Tenure-track 助理教授","企业全职","私立中学教师","高校职员"
+- start: "YYYY-MM" or "YYYY-MM-DD" if stated, "滚动" for company rolling hires, "按学期" for term-by-term hires, else "待核实"; startNote: Chinese note if useful
+- dl: last day an applicant can still submit, "YYYY-MM-DD", US Eastern time. "by/before X 11:59pm" -> X. A job board's "Closes/Expires/Valid through/Posting end date", or a date-only HR "Close Date", means removal at midnight, so use the day before and explain in dlNote. "Review begins / priority / full consideration" dates -> that date with hard:false. Only an explicit final deadline -> hard:true. If unsure, use the earlier day. No date -> null.
+- hard (boolean); dlNote (Chinese: the original wording or date and any conversion)
+- minQual; gradNote (Chinese: whether ABD or graduating candidates qualify); grad: "ok" (ABD or master's accepted) | "byStart" (PhD by start date) | "risk" (PhD needed earlier, or another blocker) | "unknown"
+- visa: "no" | "limited" | "unknown"; visaNote (Chinese)
+- match: "strong" only if it values college teaching and a summer-2027 graduate can apply; "good"; or "check" (statistics-heavy, research-heavy, tenure-track, starts before 2027-06-01, citizen-only, etc.)
+- why (Chinese, one sentence on what the job is and how well it fits), load, salary
+- mats: array from CL CV TS RS TE TP DS SS LP TR REF3 REF2 REFc AMS PL CT CHK (CHK if unclear)
+- refKind: "letters" | "contacts" | "none" | "unknown"; refN (integer); refNote (Chinese)
+- en: object with English versions of inst, title, city, st, startNote, dlNote, minQual, gradNote, visaNote, why, load, salary, refNote (accurate, concise, same dates and numbers)
+
+Posting text (between the markers):
+<<<
+${text.slice(0,60000)}
+>>>`;
+}
+async function qaRun(){
+  const text=$("qaText").value.trim(), url=$("qaUrl").value.trim(), msg=$("qaMsg"), btn=$("qaGo");
+  if(!text){ msg.textContent=t("先粘贴职位内容。只给链接的话这里读不到网页，请把页面内容一起复制进来。","Paste the posting text first. A link alone can't be read from here, so copy the page content too."); return; }
+  let sample=null; try{ sample = window.claude && window.claude.use ? await window.claude.use("sample") : null; }catch(e){}
+  if(!sample){ msg.textContent=t("自动识别只能在 Claude 里打开的页面使用；在这里请手动填写下面的表格。","Auto-reading only works when this page is opened in Claude; please use the form below."); return; }
+  btn.disabled=true; msg.textContent=t("正在识别…","Reading…");
+  try{
+    let v;
+    if(typeof sample.json==="function") v=await sample.json(qaPrompt(text,url),{modelTier:"default"});
+    else { const r=await sample(qaPrompt(text,url),{modelTier:"default"}); const m=/\{[\s\S]*\}/.exec(r.text||""); v=m?JSON.parse(m[0]):null; }
+    QA=(v&&Array.isArray(v.jobs))?v.jobs.filter(j=>j&&j.inst):[];
+    if(!QA.length){ msg.textContent=t("没识别出职位，请检查粘贴的内容。","No job found in the text; check what you pasted."); $("qaOut").innerHTML=""; return; }
+    msg.textContent=t("识别出 "+QA.length+" 个职位，核对后点「添加选中」。","Found "+QA.length+" job(s). Check them, then click Add selected.");
+    $("qaOut").innerHTML='<div class="list">'+QA.map((j,i)=>'<label class="item qa-item"><input type="checkbox" data-qa="'+i+'" checked><div class="what"><b>'+esc(j.inst)+'</b> · '+esc(j.title)+'<small>'+esc((j.city||"")+", "+(j.st||""))+' · '+t("截止 ","Deadline ")+esc(j.dl||t("滚动","rolling"))+(j.hard?t("（硬性）"," (hard)"):"")+' · '+t("入职 ","Start ")+esc(j.start||"")+'</small><small>'+esc(isEn()&&j.en&&j.en.why?j.en.why:(j.why||""))+'</small></div></label>').join("")+'</div><div class="row"><button class="btn" id="qaAdd" type="button">'+t("添加选中","Add selected")+'</button></div>';
+  }catch(e){
+    msg.textContent = e&&e.code==="not_granted" ? t("没有获得授权，无法自动识别。","Permission wasn't granted, so the posting can't be read.") : e&&e.code==="rate_limited" ? t("请求太频繁，请稍后再试。","Too many requests; try again shortly.") : t("识别失败：","Couldn't read it: ")+(e&&e.message||e);
+  }finally{ btn.disabled=false; }
+}
+function qaAdd(){
+  const iso=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const pick=[...document.querySelectorAll("[data-qa]")].filter(c=>c.checked).map(c=>QA[+c.dataset.qa]);
+  const cats=["高校教学岗","社区学院","教学型院校 tenure-track","K-12 私校","课程与内容开发","高校职员岗","测评与教材内容","数学软件与形式化","编辑与 AI 数学","其他"], uni=["高校教学岗","社区学院","教学型院校 tenure-track","高校职员岗"];
+  const V=(v,ok,d)=>ok.includes(v)?v:d, txt=v=>v==null||v===""?"待核实":String(v);
+  pick.forEach((j,i)=>{ const cat=V(j.cat,cats,"其他"), o={id:"c"+Date.now()+i,cat,cap:uni.includes(cat)?"exempt":"subject",inst:txt(j.inst),title:txt(j.title),city:txt(j.city),st:txt(j.st),type:txt(j.type),
+      start:txt(j.start),dl:/^\d{4}-\d{2}-\d{2}$/.test(j.dl||"")?j.dl:null,hard:!!j.hard,dlNote:txt(j.dlNote),minQual:txt(j.minQual),
+      grad:V(j.grad,["ok","byStart","risk","unknown"],"unknown"),gradNote:txt(j.gradNote),visa:V(j.visa,["no","limited","unknown"],"unknown"),visaNote:txt(j.visaNote),
+      match:V(j.match,["strong","good","check"],"check"),why:txt(j.why),load:txt(j.load),salary:txt(j.salary),
+      mats:Array.isArray(j.mats)&&j.mats.filter(m=>MAT[m]).length?j.mats.filter(m=>MAT[m]):["CHK"],refKind:V(j.refKind,["letters","contacts","none","unknown"],"unknown"),refN:parseInt(j.refN)||0,refNote:txt(j.refNote),
+      url:/^https:\/\//.test(j.url||"")?j.url:(/^https:\/\//.test($("qaUrl").value.trim())?$("qaUrl").value.trim():"#"),src:"自行添加（粘贴识别）",added:iso,v:0,
+      en:Object.assign({}, j.en&&typeof j.en==="object"?j.en:{}, {src:"Added by you (read from a pasted posting)"})};
+    if(j.startNote) o.startNote=String(j.startNote);
+    S.custom.push(o); });
+  save(); $("dlg").close(); fillFilters(); render();
+}
+document.addEventListener("click", e=>{ if(e.target.id==="qaGo") qaRun(); else if(e.target.id==="qaAdd") qaAdd(); });
+(()=>{ const st=document.createElement("style"); st.textContent=".qa{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:var(--accent-soft);border-radius:8px}.qa textarea{min-height:140px}.qa-item{grid-template-columns:auto 1fr!important;cursor:pointer}.qa-or{margin:6px 0 0;font-size:14px;color:var(--muted)}"; document.head.appendChild(st); })();
 
 /* ---------- events ---------- */
 document.addEventListener("change", e=>{
