@@ -9,6 +9,8 @@ const days = iso => { const d=parse(iso); return d? Math.round((d-today)/8640000
 const jobs = () => CATALOG.concat(S.custom||[]);
 const statusOf = j => { const s = S.status[j.id] || ""; return s==="已拒 / 放弃" ? "取消" : s==="待研究" ? "" : s==="准备材料" ? "重要" : s; };
 const effMatch = j => statusOf(j)==="重要" ? "strong" : (j.match==="strong" ? "good" : j.match);
+const isPT = j => !!j.pt;
+const ptTag = j => isPT(j) ? ' <span class="pill soon">'+t("兼职","Part-time")+'</span>' : "";
 const stCls = j => ({"重要":" imp","被拒":" rej","Offer":" offer"}[statusOf(j)]||"");
 (()=>{ const st=document.createElement("style"); st.textContent=`tr.imp td{background:#fff7e0}tr.imp:hover td{background:#fff1cc}tr.imp td:first-child{box-shadow:inset 4px 0 0 #e0a100}tr.imp .t,.item.imp .what .t,.card.imp .t{font-weight:800}.item.imp,.card.imp{background:#fff7e0;border-color:#f0d58a}.impstar{color:#d99600;font-weight:800}.subcheck{color:var(--good);font-weight:800}td.dlc,td.stc{width:1%}td.dlc .mono{white-space:nowrap}td.dlc small{overflow-wrap:anywhere;min-width:150px}.tablebox tbody td:first-child{width:20%}.tablebox tbody td:nth-child(7){width:20%}select.st-imp{background:#fff1cc;border-color:#e0a100;font-weight:700}`; document.head.appendChild(st); })();
 const isCancel = j => statusOf(j)==="取消";
@@ -119,7 +121,7 @@ function vTable(rows){
   if(!rows.length) return EMPTY();
   return '<div class="tablebox"><table><thead><tr>'+sortTh(t('学校 / 职位','School / Position'),'inst','instDesc')+'<th>'+t("地点","Location")+'</th><th>'+t("类别 / 类型","Category / Type")+'</th>'+sortTh(t('截止日期','Deadline'),'dlAsc','dlDesc')+sortTh(t('入职时间','Start date'),'start','startDesc')+'<th>'+t("推荐信","References")+'</th><th>'+t("毕业资格","Eligibility")+'</th><th>'+t("身份","Visa")+'</th><th>'+t("状态","Status")+'</th><th>'+t("链接","Link")+'</th>'+sortTh(t('匹配','Match'),'match','matchDesc')+'</tr></thead><tbody>'+
   rows.map(j=>'<tr class="'+(effMatch(j)==="strong"?"strongrow ":"")+(expired(j)?"exp":"")+stCls(j)+'">'+
-    '<td>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button><small>'+esc(X(j,"title"))+'</small></td>'+
+    '<td>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button><small>'+esc(X(j,"title"))+ptTag(j)+'</small></td>'+
     '<td>'+esc(X(j,"city"))+', '+esc(X(j,"st"))+'</td><td>'+esc(catL(catOf(j)))+'<small>'+esc(typeL(j.type))+'</small></td><td class="dlc">'+dlCell(j)+'</td><td class="stc">'+startCell(j)+'</td><td>'+refCell(j)+'</td>'+
     '<td>'+gradPill(j)+'<small>'+esc(X(j,"minQual"))+'</small></td>'+
     '<td><span class="pill '+j.visa+'">'+visaL(j.visa)+'</span><small>'+capL(capOf(j))+'</small></td>'+
@@ -136,7 +138,7 @@ function vBoard(rows){
     const list=rows.filter(j=>statusOf(j)===s);
     return '<div class="col" data-col="'+s+'"><h3><span>'+stLabel(s)+'</span><span class="mono">'+list.length+'</span></h3>'+
       list.map(j=>{const n=days(j.dl); return '<div class="card '+(effMatch(j)==="strong"?"strong":"")+stCls(j)+'" draggable="true" data-drag="'+esc(j.id)+'">'+
-        '<b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b><small>'+esc(X(j,"title"))+'</small>'+
+        '<b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b><small>'+esc(X(j,"title"))+ptTag(j)+'</small>'+
         '<small class="mono">'+(j.dl?esc(j.dl)+(n!==null&&n>=0?" · "+t("剩 "+n+" 天",n+"d left"):""):ROLL())+'</small>'+
         '<div>'+startCell(j)+' '+gradPill(j)+'</div>'+statusSelect(j)+'</div>';}).join("")+'</div>';
   }).join("")+'</div>';
@@ -161,7 +163,7 @@ function vList(rows){
     const cls=n!==null&&n<=7?"urgent":n!==null&&n<=21?"soon":"";
     const stc=stCls(j);
     return '<div class="item '+(effMatch(j)==="strong"?"strong":"")+stc+'"><div class="when"><b>'+(j.dl||ROLL())+'</b><span class="'+cls+'">'+(n===null?t("招满为止","Open until filled"):n<0?t("优先期已过","Priority date passed"):n===0?t("今天","Today"):leftTxt(n))+'</span></div>'+
-     '<div class="what"><b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b> '+matchPill(j)+' '+gradPill(j)+' <span class="pill">'+startL(startKind(j))+'</span> <span class="pill">'+refLabel(j)+'</span><small>'+esc(X(j,"title"))+' · '+esc(X(j,"city"))+', '+esc(X(j,"st"))+' · '+esc(X(j,"dlNote")||"")+'</small></div>'+
+     '<div class="what"><b>'+mark(j)+'<button class="t" data-open="'+esc(j.id)+'">'+esc(X(j,"inst"))+'</button></b> '+matchPill(j)+' '+gradPill(j)+' <span class="pill">'+startL(startKind(j))+'</span> <span class="pill">'+refLabel(j)+'</span><small>'+esc(X(j,"title"))+ptTag(j)+' · '+esc(X(j,"city"))+', '+esc(X(j,"st"))+' · '+esc(X(j,"dlNote")||"")+'</small></div>'+
      '<div>'+(view==="bin"&&isCancel(j)?'<button class="btn sm ghost" type="button" data-restore="'+esc(j.id)+'">'+t("恢复","Restore")+'</button>':statusSelect(j))+'</div></div>';}).join("")+'</div>';
 }
 function vApplied(rows){
@@ -253,7 +255,7 @@ function openDetail(id){
   const j=jobs().find(x=>x.id===id); if(!j) return;
   const ck=S.checks[id]||{}, custom=!CATALOG.includes(j), k=startKind(j);
   const dd=(a,b)=>'<dt>'+a+'</dt><dd>'+b+'</dd>';
-  $("dlgBody").innerHTML='<h2>'+esc(X(j,"inst"))+'</h2><div class="sub">'+esc(X(j,"title"))+' · '+esc(X(j,"city"))+', '+esc(X(j,"st"))+'</div>'+
+  $("dlgBody").innerHTML='<h2>'+esc(X(j,"inst"))+'</h2><div class="sub">'+esc(X(j,"title"))+ptTag(j)+' · '+esc(X(j,"city"))+', '+esc(X(j,"st"))+'</div>'+
    '<div class="row">'+matchPill(j)+gradPill(j)+'<span class="pill '+j.visa+'">'+visaL(j.visa)+'</span>'+(expired(j)?'<span class="pill expired">'+t("已过期","Expired")+'</span>':'')+'</div>'+
    '<dl>'+dd(t("岗位类别","Category"),esc(catL(catOf(j))))+dd("Appointment type",esc(typeL(j.type)))+
    dd(t("入职时间","Start date"),'<b>'+startL(k)+'</b>'+(hasDate(j)?(isEn()?" (":"（")+esc(j.start)+(isEn()?")":"）"):"")+(isEn()?". ":"。")+esc(X(j,"startNote")||startNoteL(k)))+
